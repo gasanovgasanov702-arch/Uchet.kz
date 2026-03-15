@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<link rel="icon" href="icon.ico">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Система Учета</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+#tablet-mode { scroll-behavior: smooth; }
+:root {
+--primary: #2563eb; --bg: #f8fafc; --card: #ffffff; --text: #1e293b;
+--danger: #ef4444; --success: #22c55e; --edit: #f59e0b; --info: #0ea5e9;
+--purple: #8b5cf6; --dark: #334155; --border: #e2e8f0; --th-bg: #f1f5f9;
+--input-bg: #ffffff; --zoom: 1;
+}
+[data-theme="dark"] {
+--primary: #3b82f6; --bg: #0f172a; --card: #1e293b; --text: #f1f5f9;
+--danger: #f87171; --success: #4ade80; --edit: #fbbf24; --info: #38bdf8;
+--purple: #a78bfa; --dark: #94a3b8; --border: #334155; --th-bg: #0f172a;
+--input-bg: #0f172a;
+}
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); margin: 0; display: flex;
+    justify-content: center; align-items: center; min-height: 100vh;
+    transition: background 0.3s, color 0.3s; -webkit-tap-highlight-color: transparent;
+    font-size: calc(16px * var(--zoom));
+}
+#auth-page {
+    background: var(--card); padding: 2rem; border-radius: 12px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5); width: 90%; max-width: 350px; position: relative;
+}
+#login-tablet-btn {
+    position: absolute; top: 10px; right: 10px; width: 40px; height: 40px;
+    background: var(--info); color: white; border-radius: 8px; font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3); z-index: 10;
+}
+.auth-tabs { display: flex; margin-bottom: 15px; border-bottom: 2px solid var(--border); }
+.auth-tabs div { flex: 1; text-align: center; padding: 10px; cursor: pointer; color: var(--dark); font-weight: bold; }
+.auth-tabs div.active { color: var(--primary); border-bottom: 2px solid var(--primary); margin-bottom: -2px; }
+input, textarea, select { width: 100%; padding: 12px; margin-top: 5px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 6px; box-sizing: border-box; background: var(--input-bg); color: var(--text); font-size: 16px; }
+button { cursor: pointer; border: none; border-radius: 6px; padding: 12px; font-weight: bold; transition: 0.2s; touch-action: manipulation; }
+.btn-main { width: 100%; background: var(--primary); color: white; margin-top: 10px; }
+.btn-small { padding: 6px 12px; font-size: 13px; }
+.btn-excel { background: #10b981; color: white; display: flex; align-items: center; gap: 5px; }
+#dashboard { display: none; width: 95%; max-width: 1400px; background: var(--card); padding: 20px; border-radius: 15px; margin-top: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+.header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border); margin-bottom: 20px; padding-bottom: 10px; flex-wrap: wrap; gap: 10px; }
+.header-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.add-btn { background: var(--success); color: white; width: 60px; height: 60px; border-radius: 50%; font-size: 30px; margin: 10px auto; display: block; box-shadow: 0 4px 10px rgba(34, 197, 94, 0.4); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 15px; }
+th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+th { background: var(--th-bg); position: sticky; top: 0; }
+.table-container { max-height: 60vh; overflow-y: auto; overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; }
+.btn-del { background: var(--danger); color: white; padding: 5px 8px; font-size: 11px; }
+.btn-edit { background: var(--edit); color: white; padding: 5px 8px; font-size: 11px; margin-left:6px; }
+.profit-cell { color: var(--success); font-weight: bold; font-size: 15px; }
+.modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 100; }
+.modal-content { background: var(--card); padding: 20px; border-radius: 12px; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; color: var(--text); }
+.modal-large { width: 98%; max-width: 1400px; }
+.hidden { display: none !important; }
+.payday-banner { background: #fef08a; color: #854d0e; padding: 15px; border-radius: 8px; text-align: center; font-weight: bold; margin-bottom: 15px; }
+.notif-card { background: rgba(56, 189, 248, 0.1); border-left: 4px solid var(--info); padding: 15px; margin-bottom: 15px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+.stats-panel { display: flex; flex-wrap: wrap; gap: 10px; background: var(--bg); padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid var(--border); }
+.stat-box { flex: 1; min-width: 120px; text-align: center; }
+.stat-box span { display: block; font-size: 12px; color: var(--dark); }
+.stat-box strong { font-size: 18px; color: var(--text); }
+.text-success { color: var(--success) !important; }
+.text-info { color: var(--info) !important; }
+.text-danger { color: var(--danger) !important; }
+.filters-row { display: flex; flex-wrap: wrap; gap: 15px; background: var(--bg); padding: 10px; border-radius: 8px; margin-bottom: 15px; align-items: center; border: 1px solid var(--border); }
+.filter-item { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 140px; }
+.filter-item label { font-size: 11px; font-weight: bold; color: var(--dark); }
+.filter-item input, .filter-item select { margin: 0; padding: 8px; font-size: 14px; }
+.clickable-name { color: var(--info); text-decoration: underline; cursor: pointer; background: none; border: none; font-size: 14px; padding: 0; font-weight: bold; width: auto; display: inline; margin: 0; }
+.badge-debt { background: rgba(239, 68, 68, 0.2); color: var(--danger); padding: 3px 6px; border-radius: 4px; font-size: 11px; margin-left: 5px; border: 1px solid var(--danger); }
+.badge-paid { background: rgba(34, 197, 94, 0.2); color: var(--success); padding: 3px 6px; border-radius: 4px; font-size: 11px; margin-left: 5px; border: 1px solid var(--success); }
+.warning-text { color: var(--danger); font-size: 13px; font-weight: bold; margin-bottom: 10px; display: block; text-align: center; background: rgba(239,68,68,0.1); padding: 8px; border-radius: 6px; }
+.tfoot-totals { background: var(--th-bg); font-weight: bold; }
+
+/* --- РЕЖИМ ПЛАНШЕТА --- */
+#tablet-mode {
+    display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: var(--bg); z-index: 9999; overflow-y: auto; padding: 10px; box-sizing: border-box;
+}
+#tablet-exit-btn {
+    position: fixed; top: 10px; right: 10px; width: 40px; height: 40px;
+    background: var(--danger); color: white; border-radius: 50%; font-size: 20px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 10000; cursor: pointer; border: none; padding: 0; opacity: 0.8;
+}
+.tablet-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px; width: 100%; padding-top: 10px;
+}
+@media (orientation: landscape) {
+    .tablet-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 25px; }
+}
+.tablet-card {
+    background: var(--card); border-radius: 12px; padding: 20px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1); display: flex; flex-direction: column;
+    align-items: center; text-align: center; transition: transform 0.2s, border-color 0.3s, background-color 0.3s;
+    position: relative; animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.tablet-card.unpaid { border: 5px solid var(--danger); background: rgba(239, 68, 68, 0.05); }
+.tablet-card.edited { border: 5px solid var(--edit); background: rgba(245, 158, 11, 0.1); }
+.tablet-card.paid { border: 5px solid var(--info); background: rgba(14, 165, 233, 0.1); }
+@keyframes popIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.tablet-card-number {
+    font-size: 36px; font-weight: 900; color: var(--dark); margin-bottom: 8px;
+    background: var(--bg); width: 70px; height: 70px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; border: 3px solid var(--border);
+}
+.tablet-card-user { font-size: 18px; font-weight: bold; color: var(--primary); margin-bottom: 8px; }
+.tablet-card-details { font-size: 15px; color: var(--text); margin: 8px 0; line-height: 1.4; width: 100%; }
+.tablet-card-total { font-size: 48px; font-weight: 900; color: var(--text); margin: 15px 0; text-shadow: 2px 2px 0px rgba(0,0,0,0.1); }
+.tablet-card-status { font-size: 14px; font-weight: bold; text-transform: uppercase; padding: 6px 12px; border-radius: 12px; margin-bottom: 15px; }
+.status-unpaid { background: var(--danger); color: white; }
+.status-edited { background: var(--edit); color: white; }
+.status-paid { background: var(--info); color: white; }
+.tablet-toggle-btn { width: 100%; padding: 15px; font-size: 16px; border-radius: 8px; font-weight: bold; border: none; margin-top: auto; color: white; }
+.tablet-card.unpaid .tablet-toggle-btn { background: var(--danger); }
+.tablet-card.edited .tablet-toggle-btn { background: var(--edit); }
+.tablet-card.paid .tablet-toggle-btn { background: var(--info); }
+
+.zoom-controls { display: flex; align-items: center; gap: 5px; background: var(--bg); padding: 5px; border-radius: 6px; border: 1px solid var(--border); }
+.zoom-btn { width: 30px; height: 30px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; background: var(--dark); color: white; }
+.sound-option { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding: 8px; background: var(--bg); border-radius: 6px; }
+.sound-option label { font-weight: bold; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="tablet-mode">
+    <button id="tablet-exit-btn" onclick="exitTabletMode()">✕</button>
+    <div id="tablet-grid" class="tablet-grid"></div>
+</div>
+
+<div id="auth-page">
+    <button id="login-tablet-btn" onclick="enterTabletModeFromLogin()" title="Режим планшета">📺</button>
+    <div class="auth-tabs">
+        <div id="tab-login" class="active" onclick="switchAuth('login')">Вход</div>
+        <div id="tab-register" onclick="switchAuth('register')">Регистрация</div>
+    </div>
+    <div id="form-login">
+        <input type="text" id="login-user" placeholder="Логин">
+        <input type="password" id="login-pass" placeholder="Пароль">
+        <button class="btn-main" onclick="handleLogin()">Войти</button>
+    </div>
+    <div id="form-register" class="hidden">
+        <input type="text" id="reg-user" placeholder="Придумайте Логин">
+        <input type="password" id="reg-pass" placeholder="Придумайте Пароль">
+        <button class="btn-main" style="background: var(--success);" onclick="handleRegister()">Зарегистрироваться</button>
+    </div>
+</div>
+
+<div id="dashboard">
+    <div id="payday-banner" class="payday-banner hidden"></div>
+    <div id="user-notifications"></div>
+    <div class="header">
+        <h3 id="welcome-msg" style="margin: 0;">Панель</h3>
+        <div class="header-btns">
+            <div class="zoom-controls">
+                <button class="zoom-btn" onclick="adjustZoom(-0.1)">-</button>
+                <span style="font-size:12px; font-weight:bold;" id="zoom-display">100%</span>
+                <button class="zoom-btn" onclick="adjustZoom(0.1)">+</button>
+            </div>
+            <button id="btn-tablet-mode" onclick="enterTabletMode()" style="background:var(--info); color:white;" class="hidden">📺 Планшет</button>
+            <button id="btn-delete-header" onclick="openDeleteModal()" style="background:var(--danger); color:white;" class="btn-small">🗑️</button>
+            <button id="btn-notifs" onclick="openNotifications()" style="background:var(--info); color:white; position:relative;" class="btn-small">
+                🔔 <span id="notif-badge" style="position:absolute; top:-5px; right:-5px; background:var(--danger); color:white; border-radius:50%; padding:2px 5px; font-size:10px; display:none;">0</span>
+            </button>
+            <button onclick="toggleTheme()" style="background: var(--dark); color: white;" class="btn-small">🌓</button>
+            <button id="btn-access" onclick="openAccessModal()" style="background: var(--edit); color: white;" class="hidden btn-small">🔓</button>
+            <button id="btn-journal" onclick="openAdminJournal()" style="background: var(--primary); color: white;" class="hidden btn-small">📓</button>
+            <button id="btn-settings" onclick="openSettings()" style="background: #cbd5e1; color: #333;" class="btn-small">⚙️</button>
+            <button onclick="location.reload()" style="background: #e2e8f0; color: #333;" class="btn-small">Выход</button>
+        </div>
+    </div>
+    <div class="filters-row">
+        <div class="filter-item">
+            <label>Месяц:</label>
+            <input type="month" id="month-selector" onchange="renderData()">
+        </div>
+    </div>
+    <div id="user-ui" class="hidden">
+        <span id="access-warning" class="warning-text hidden">⚠️ Доступ к этому месяцу закрыт Сефо. Показаны работы только за последние 24 часа.</span>
+        <div class="stats-panel">
+            <div class="stat-box"><span>Заработано</span><strong id="u-stat-earned" class="text-info">0</strong></div>
+            <div class="stat-box"><span>Авансы</span><strong id="u-stat-advances" class="text-danger">0</strong></div>
+            <div class="stat-box"><span>К выдаче</span><strong id="u-stat-balance" class="text-success">0</strong></div>
+        </div>
+        <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+            <button onclick="openRequestAdvance()" style="background:var(--purple); color:white; flex: 1;">💸 Запросить аванс</button>
+        </div>
+        <div style="text-align: center;">
+            <button class="add-btn" onclick="openEntryModal()">+</button>
+            <p style="margin-top: 5px; font-weight: bold;">Добавить работу</p>
+        </div>
+        <h4 style="margin-bottom:5px; margin-top:20px;">Ваши записи:</h4>
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Дата</th><th>Итог</th><th>ЗП (25%)</th><th>Действия</th></tr></thead>
+                <tbody id="user-data-body"></tbody>
+            </table>
+        </div>
+    </div>
+    <div id="admin-ui" class="hidden">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; align-items: center;">
+            <button onclick="openAdminAdvances()" style="background:var(--purple); color:white; flex:1;" class="btn-small">💰 Авансы</button>
+            <div class="filter-item" style="margin-left: auto; min-width: 150px;">
+                <label>Сотрудник:</label>
+                <select id="main-emp-filter" onchange="renderData()">
+                    <option value="all">Все сотрудники</option>
+                </select>
+            </div>
+        </div>
+        <h4 style="margin-bottom:5px;">Все записи за месяц:</h4>
+        <p style="margin-top:0; margin-bottom:10px; font-size:11px; color:var(--dark);">Н — Набор, Р — Распечатка, Ф — Фото.</p>
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Сотр.</th><th>Дата</th><th>Н</th><th>Р</th><th>Ф</th><th>Общее</th><th>ЗП</th><th>Прибыль</th></tr></thead>
+                <tbody id="admin-data-body"></tbody>
+                <tfoot class="tfoot-totals">
+                    <tr>
+                        <td colspan="5" style="text-align: right;">ИТОГО:</td>
+                        <td id="main-total-revenue">0</td>
+                        <td id="main-total-salary" class="text-info">0</td>
+                        <td id="main-total-profit">0</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Модалки (все те же что были раньше) -->
+<div id="modal-admin-advances" class="modal">
+    <div class="modal-content">
+        <h3 style="margin-top:0;">Управление авансами</h3>
+        <div id="pending-advances-list"></div>
+        <hr style="margin:12px 0; border:1px solid var(--border);">
+        <h4 style="margin:6px 0 8px 0;">Выдать аванс напрямую</h4>
+        <label>Сотрудник:</label><select id="admin-adv-emp"></select>
+        <label>Сумма</label><input type="number" id="admin-adv-amount" placeholder="Сумма">
+        <div style="display:flex; gap:10px; margin-top:8px;">
+            <button class="btn-main" style="background:var(--success); flex:1;" onclick="giveAdvanceDirectly()">Выдать</button>
+            <button class="btn-main" style="background:var(--dark);" onclick="closeModal('modal-admin-advances')">Закрыть</button>
+        </div>
+    </div>
+</div>
+<div id="modal-access" class="modal">
+    <div class="modal-content">
+        <h3 style="margin-top:0;">🔓 Доступы</h3>
+        <label>Сотрудник:</label><select id="access-emp-select"></select>
+        <label>Месяц:</label><input type="month" id="access-month">
+        <div style="display: flex; gap: 10px; margin-top: 15px;">
+            <button class="btn-main" style="background:var(--success); margin: 0;" onclick="grantAccess()">Открыть</button>
+            <button class="btn-main" style="background:var(--danger); margin: 0;" onclick="revokeAccess()">Закрыть</button>
+        </div>
+        <button class="btn-main" style="background:var(--dark); margin-top:15px;" onclick="closeModal('modal-access')">Закрыть</button>
+    </div>
+</div>
+<div id="modal-delete" class="modal">
+    <div class="modal-content" style="max-width:700px;">
+        <h3 style="margin-top:0; color:var(--danger);">ОПАСНАЯ ЗОНА</h3>
+        <p style="font-size:13px; color:var(--dark);">Доступно только Сефо.</p>
+        <div style="margin-top:10px; border:1px solid var(--border); padding:10px; border-radius:6px;">
+            <p style="font-size:13px; margin:6px 0;">Удалить данные за период (с бэкапом):</p>
+            <button class="btn-small" style="background:var(--danger); color:white;" onclick="deletePeriodWithBackup()">🗑️ Удалить период</button>
+        </div>
+        <hr style="margin:12px 0; border:1px dashed var(--border);">
+        <div style="margin-top:6px;">
+            <p style="font-size:13px; color:var(--dark);">Удалить ВСЁ (Требуется 3 подтверждения):</p>
+            <button class="btn-small" style="background:#7f1d1d; color:white;" onclick="deleteEverythingWithBackup()">🧨 УДАЛИТЬ ВСЁ</button>
+        </div>
+        <button class="btn-main" style="background:var(--dark); margin-top:15px;" onclick="closeModal('modal-delete')">Отмена</button>
+    </div>
+</div>
+<div id="modal-undo" class="modal">
+    <div class="modal-content" style="max-width:400px; text-align:center;">
+        <h3 id="undo-title" style="margin-top:0;">Данные удалены</h3>
+        <p id="undo-msg" style="font-size:13px; color:var(--dark);">Восстановление доступно в течение 5 минут.</p>
+        <div id="undo-timer" style="font-weight:bold; font-size:20px; margin:15px 0; color:var(--danger);"></div>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <button id="btn-undo-restore" class="btn-main" style="max-width:150px; background:var(--info);" onclick="restoreBackup()">Восстановить</button>
+            <button id="btn-undo-final" class="btn-small" style="background:var(--danger); color:white;" onclick="finalizeBackupNow()">Удалить навсегда</button>
+        </div>
+    </div>
+</div>
+<div id="modal-journal" class="modal">
+    <div class="modal-content modal-large">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border); padding-bottom: 10px; margin-bottom: 15px;">
+            <h2 style="margin:0; font-size:20px;">📓 Журнал</h2>
+            <button class="btn-small" style="background:var(--danger); color:white;" onclick="closeModal('modal-journal')">Закрыть</button>
+        </div>
+        <div class="filters-row">
+            <div class="filter-item"><label>С месяца:</label><input type="month" id="journal-month-start" onchange="renderJournal()"></div>
+            <div class="filter-item"><label>По месяц:</label><input type="month" id="journal-month-end" onchange="renderJournal()"></div>
+            <div class="filter-item"><label>Сотрудник:</label><select id="journal-emp-filter" onchange="renderJournal()"><option value="all">Все</option></select></div>
+            <button class="btn-excel" onclick="exportToExcel()" style="height:38px;">📊 Excel</button>
+        </div>
+        <div class="table-container" style="max-height: 60vh;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Сотрудник</th>
+                        <th>ЗП (25%)</th>
+                        <th>Аванс</th>
+                        <th>Выдано</th>
+                        <th>Долг</th>
+                        <th>Прибыль (Сефо)</th>
+                        <th>Прибыль (Всего)</th>
+                        <th>Действие</th>
+                    </tr>
+                </thead>
+                <tbody id="journal-body"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div id="modal-emp-details" class="modal" style="z-index: 105;">
+    <div class="modal-content" style="max-width: 800px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h3 style="margin:0;" id="detail-emp-name">Карточка</h3>
+            <button class="btn-small" style="background:var(--danger); color:white;" onclick="closeModal('modal-emp-details')">Закрыть</button>
+        </div>
+        <div class="stats-panel" style="gap: 5px;">
+            <div class="stat-box"><span>Выручка</span><strong id="det-revenue">0</strong></div>
+            <div class="stat-box"><span>Начислено</span><strong id="det-salary" class="text-info">0</strong></div>
+            <div class="stat-box"><span>Авансы</span><strong id="det-advances" style="color:var(--purple)">0</strong></div>
+            <div class="stat-box"><span>Выдано</span><strong id="det-paid" class="text-success">0</strong></div>
+            <div class="stat-box"><span>Долг</span><strong id="det-debt" class="text-danger">0</strong></div>
+        </div>
+        <div id="settlement-container" style="text-align: center; margin-bottom: 15px;"></div>
+        <h4>Работы за период:</h4>
+        <div class="table-container" style="max-height: 30vh;">
+            <table><thead><tr><th>Дата</th><th>Н</th><th>Р</th><th>Ф</th><th>Итог</th></tr></thead><tbody id="det-works-body"></tbody></table>
+        </div>
+    </div>
+</div>
+<div id="modal-payment" class="modal" style="z-index: 110;">
+    <div class="modal-content" style="max-width: 300px;">
+        <h3 style="margin-top:0;" id="pay-title">Выплата</h3>
+        <input type="hidden" id="pay-uid"><input type="hidden" id="pay-type">
+        <label>Сумма:</label><input type="number" id="pay-amount">
+        <button class="btn-main" style="background:var(--success);" onclick="processPayment()">Провести</button>
+        <button class="btn-main" style="background:var(--danger);" onclick="closeModal('modal-payment')">Отмена</button>
+    </div>
+</div>
+<div id="modal-settings" class="modal">
+    <div class="modal-content">
+        <h3 style="margin-top:0;">Настройки</h3>
+        <label>Новый логин</label><input type="text" id="set-login">
+        <label>Новый пароль</label><input type="text" id="set-pass">
+        <button class="btn-main" style="background:var(--success);" onclick="saveSettings()">Сохранить</button>
+        <hr style="margin: 20px 0; border: 1px solid var(--border);">
+        <h4>🔊 Звуковые сигналы</h4>
+        <div id="sound-settings-container"></div>
+        <button class="btn-main" style="background:var(--danger); margin-top:20px;" onclick="deleteAccount()">Удалить аккаунт</button>
+        <button class="btn-main" style="background:var(--dark); margin-top:15px;" onclick="closeModal('modal-settings')">Закрыть</button>
+    </div>
+</div>
+<div id="modal-entry" class="modal">
+    <div class="modal-content">
+        <h3 id="modal-title" style="margin-top:0;">Запись</h3>
+        <label>Набор</label><input type="number" id="inp-nabor" value="0" oninput="calcSum()">
+        <label>Распечатка</label><input type="number" id="inp-print" value="0" oninput="calcSum()">
+        <label>Фото</label><input type="number" id="inp-photo" value="0" oninput="calcSum()">
+        <div style="background: var(--bg); padding: 15px; border-radius: 8px; margin: 15px 0; border: 1px solid var(--border); text-align:center;">
+            <p style="margin:0; font-size:16px;">Итог: <strong id="auto-total" style="font-size:20px;">0</strong></p>
+            <p style="margin:5px 0 0 0; font-size: 14px; color: var(--info);">Моя ЗП: <strong id="auto-salary" style="font-size:18px;">0</strong></p>
+        </div>
+        <button class="btn-main" style="background:var(--success);" onclick="saveEntry()">Сохранить</button>
+        <button class="btn-main" style="background:var(--danger);" onclick="closeModal('modal-entry')">Отмена</button>
+    </div>
+</div>
+<div id="modal-request-adv" class="modal">
+    <div class="modal-content">
+        <h3 style="margin-top:0;">Запрос аванса</h3>
+        <label>Сумма</label><input type="number" id="req-adv-amount">
+        <button class="btn-main" style="background:var(--purple);" onclick="sendAdvanceRequest()">Отправить</button>
+        <button class="btn-main" style="background:var(--danger);" onclick="closeModal('modal-request-adv')">Отмена</button>
+    </div>
+</div>
+
+<script>
+document.addEventListener("click", function () {
+    if (window.SoundManager) { SoundManager.unlock(); }
+}, { once: true });
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAbJ813A0jyGWBeCxo1IeplQEYhXquf_p0",
+    authDomain: "myaccounting-1f1df.firebaseapp.com",
+    projectId: "myaccounting-1f1df",
+    storageBucket: "myaccounting-1f1df.firebasestorage.app",
+    messagingSenderId: "97843459471",
+    appId: "1:97843459471:web:537b7a49c00670cfeec7fa",
+    databaseURL: "https://myaccounting-1f1df-default-rtdb.firebaseio.com"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+let currentUser = null;
+let allUsers = {};
+let allEntries = [];
+let allAdvances = [];
+let allPayments = [];
+let allPermissions = {};
+let editingEntryId = null;
+let previousEntriesCount = 0;
+let entriesInitialized = false;
+const today = new Date();
+const currentMonthString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+document.getElementById('month-selector').value = currentMonthString;
+document.getElementById('journal-month-start').value = currentMonthString;
+document.getElementById('journal-month-end').value = currentMonthString;
+document.getElementById('access-month').value = currentMonthString;
+
+// --- ЗВУКОВОЙ МЕНЕДЖЕР ---
+const SoundManager = {
+    sounds: { add: null, edit: null, delete: null, paid: null },
+    audioCtx: null,
+    unlocked: false,
+    init() {
+        console.log('🔊 SoundManager init');
+        ['add', 'edit', 'delete', 'paid'].forEach(type => {
+            const saved = localStorage.getItem('sound_' + type);
+            if (saved) {
+                try { this.sounds[type] = new Audio(saved); } catch(e) { console.log('Error loading sound:', e); }
+            }
+        });
+        try {
+            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            console.log('🔊 AudioContext created, state:', this.audioCtx.state);
+        } catch(e) { console.log('Web Audio API not supported:', e); }
+        this.renderSettings();
+        const unlockFn = () => {
+            this.unlock().then(() => { console.log('🔊 Audio unlocked by user interaction'); })
+            .catch(e => console.log('Unlock error:', e));
+            document.body.removeEventListener('click', unlockFn);
+            document.body.removeEventListener('touchstart', unlockFn);
+        };
+        document.body.addEventListener('click', unlockFn, { once: true });
+        document.body.addEventListener('touchstart', unlockFn, { once: true });
+    },
+    async unlock() {
+        if (this.unlocked || !this.audioCtx) { console.log('Already unlocked or no context'); return; }
+        try {
+            if (this.audioCtx.state === 'suspended') {
+                console.log('Resuming AudioContext...');
+                await this.audioCtx.resume();
+                console.log('AudioContext resumed, state:', this.audioCtx.state);
+            }
+            if (this.audioCtx.state === 'running') {
+                const oscillator = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                gain.gain.value = 0.01;
+                oscillator.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                oscillator.start();
+                oscillator.stop(this.audioCtx.currentTime + 0.01);
+                this.unlocked = true;
+                console.log('✅ AudioContext successfully unlocked');
+            }
+        } catch(e) { console.log('Unlock error:', e); }
+    },
+    playTone(freqs, duration) {
+        if (!this.audioCtx) { console.log('No AudioContext available'); return; }
+        if (this.audioCtx.state !== 'running') {
+            console.log('AudioContext not running, trying to unlock...');
+            this.unlock().then(() => {
+                if (this.audioCtx.state === 'running') { this._playToneInternal(freqs, duration); }
+            });
+            return;
+        }
+        this._playToneInternal(freqs, duration);
+    },
+    _playToneInternal(freqs, duration) {
+        try {
+            const now = this.audioCtx.currentTime;
+            freqs.forEach((f, i) => {
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = 'sine'; osc.frequency.value = f;
+                gain.gain.setValueAtTime(0.3, now + i * duration);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + i * duration + duration);
+                osc.connect(gain); gain.connect(this.audioCtx.destination);
+                osc.start(now + i * duration); osc.stop(now + i * duration + duration);
+            });
+            console.log('🔊 Tone played:', freqs);
+        } catch(e) { console.log('Tone error:', e); }
+    },
+    play(type) {
+        console.log('🔊 Playing sound:', type);
+        if (this.sounds[type]) {
+            try {
+                this.sounds[type].currentTime = 0;
+                const playPromise = this.sounds[type].play();
+                if (playPromise !== undefined) {
+                    playPromise.catch(e => {
+                        console.log('HTML5 Audio failed, using fallback:', e);
+                        this.playTone(this.getDefaultFreqs(type), 0.1);
+                    });
+                }
+                return;
+            } catch(e) { console.log('HTML5 Audio error:', e); }
+        }
+        this.playTone(this.getDefaultFreqs(type), 0.1);
+    },
+    playSilent(type) {
+        if (!this.audioCtx || this.audioCtx.state !== 'running') {
+            console.log('Cannot play auto sound, using vibration');
+            try { vibrate(); } catch(e) {}
+            return;
+        }
+        try {
+            const freqs = this.getDefaultFreqs(type);
+            const now = this.audioCtx.currentTime;
+            freqs.forEach((f, i) => {
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = 'sine'; osc.frequency.value = f;
+                gain.gain.value = 0.01;
+                osc.connect(gain); gain.connect(this.audioCtx.destination);
+                osc.start(now + i * 0.05); osc.stop(now + i * 0.05 + 0.05);
+            });
+        } catch(e) { try { vibrate(); } catch(err) {} }
+    },
+    getDefaultFreqs(type) {
+        const freqs = { add: [600, 800], edit: [400, 400, 600], delete: [300, 200], paid: [800, 1000, 1200] };
+        return freqs[type] || [400];
+    },
+    setCustom(type, file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const audio = new Audio(e.target.result);
+            this.sounds[type] = audio;
+            try { localStorage.setItem('sound_' + type, e.target.result); }
+            catch(err) { alert("Файл слишком большой. Звук будет работать до обновления страницы."); }
+            this.renderSettings(); this.play(type);
+        };
+        reader.readAsDataURL(file);
+    },
+    reset(type) {
+        this.sounds[type] = null;
+        localStorage.removeItem('sound_' + type);
+        this.renderSettings();
+    },
+    renderSettings() {
+        const container = document.getElementById('sound-settings-container');
+        if(!container) return;
+        const labels = { add: 'Добавление', edit: 'Изменение', delete: 'Удаление', paid: 'Оплата' };
+        let html = '';
+        for (const [key, label] of Object.entries(labels)) {
+            const hasCustom = this.sounds[key] !== null;
+            html += `
+            <div class="sound-option">
+                <label>${label}</label>
+                <div style="display:flex; gap:5px;">
+                    <button class="btn-small" style="background:var(--info); color:white;" onclick="document.getElementById('file-${key}').click()">📁</button>
+                    <input type="file" id="file-${key}" accept="audio/*" class="hidden" onchange="SoundManager.setCustom('${key}', this.files[0])">
+                    ${hasCustom ? `<button class="btn-small" style="background:var(--danger); color:white;" onclick="SoundManager.reset('${key}')">🔄</button>` : ''}
+                    <button class="btn-small" style="background:var(--dark); color:white;" onclick="SoundManager.play('${key}')">🔊</button>
+                </div>
+            </div>`;
+        }
+        container.innerHTML = html;
+    }
+};
+
+function vibrate() {
+    try {
+        if (navigator.vibrate) { navigator.vibrate([200, 100, 200]); console.log('📳 Vibration triggered'); }
+        else { console.log('Vibration not supported'); }
+    } catch(e) { console.log('Vibration error:', e); }
+}
+
+let currentZoom = 1;
+function adjustZoom(delta) {
+    currentZoom += delta;
+    if (currentZoom < 0.5) currentZoom = 0.5;
+    if (currentZoom > 2.0) currentZoom = 2.0;
+    document.documentElement.style.setProperty('--zoom', currentZoom);
+    document.getElementById('zoom-display').innerText = Math.round(currentZoom * 100) + '%';
+}
+function toggleTheme() {
+    const html = document.documentElement;
+    if(html.getAttribute('data-theme') === 'dark') html.removeAttribute('data-theme');
+    else html.setAttribute('data-theme', 'dark');
+}
+function switchAuth(tab) {
+    document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+    document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+    document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
+    document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
+}
+
+async function handleLogin() {
+    const u = document.getElementById('login-user').value.trim();
+    const p = document.getElementById('login-pass').value.trim();
+    if(!u || !p) return;
+    if (u === "Сефо" && p === "9090") {
+        currentUser = { id: "admin_sefo", username: "Сефо", role: "admin" };
+        showDashboard();
+        return;
+    }
+    try {
+        const snapshot = await db.ref('users').once('value');
+        const usersData = snapshot.val();
+        let found = false;
+        if (usersData) {
+            for (let id in usersData) {
+                if (usersData[id].username === u && usersData[id].password === p) {
+                    currentUser = { id: id, ...usersData[id] };
+                    found = true;
+                    await db.ref('users/' + id).update({ lastLogin: Date.now() });
+                    break;
+                }
+            }
+        }
+        if (found) showDashboard();
+        else alert("Неверный логин или пароль");
+    } catch (e) { alert("Ошибка сети: " + e.message); }
+}
+async function handleRegister() {
+    const u = document.getElementById('reg-user').value.trim();
+    const p = document.getElementById('reg-pass').value.trim();
+    if(!u || !p) return;
+    try {
+        await db.ref('users').push({ username: u, password: p, role: "user", lastLogin: Date.now() });
+        alert("Успешно зарегистрировано! Теперь войдите.");
+        switchAuth('login');
+    } catch (e) { alert("Ошибка регистрации: " + e.message); }
+}
+
+function showDashboard() {
+    document.getElementById('auth-page').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('welcome-msg').innerText = "Привет, " + currentUser.username;
+    SoundManager.init();
+    try { SoundManager.unlock(); } catch(e) {}
+    checkPayday();
+    if (currentUser.role === 'admin') {
+        document.getElementById('btn-settings').style.display = 'none';
+        document.getElementById('btn-journal').classList.remove('hidden');
+        document.getElementById('btn-access').classList.remove('hidden');
+        document.getElementById('btn-tablet-mode').classList.remove('hidden');
+    }
+    db.ref('users').on('value', snap => { allUsers = snap.val() || {}; updateEmpFilter(); });
+    
+    // 🔊 ЗВУК ПРИ НОВОМ ЗАКАЗЕ (ИСПРАВЛЕНО)
+    db.ref('entries').on('value', snap => {
+        const d = snap.val();
+        const newEntries = d ? Object.keys(d).map(k => ({id: k, ...d[k]})) : [];
+        if (!entriesInitialized) {
+            previousEntriesCount = newEntries.length;
+            entriesInitialized = true;
+            console.log('📊 Entries initialized:', previousEntriesCount);
+        } else {
+            if (newEntries.length > previousEntriesCount &&
+                document.getElementById('tablet-mode').style.display === 'block') {
+                
+                const newEntry = newEntries.find(e => !allEntries.some(old => old.id === e.id));
+                if (newEntry) {
+                    console.log('🔊 NEW ORDER DETECTED! Playing sound...');
+                    console.log('🔊 AudioContext state:', SoundManager.audioCtx?.state);
+                    
+                    SoundManager.unlock();
+                    SoundManager.play('add'); // ✅ ИСПРАВЛЕНО: было 'paid'
+                    try { vibrate(); } catch(e) { console.log('Vibrate failed', e); }
+                    setTimeout(() => {
+                        const tabletMode = document.getElementById('tablet-mode');
+                        tabletMode.scrollTop = tabletMode.scrollHeight;
+                    }, 300);
+                }
+            }
+            previousEntriesCount = newEntries.length;
+        }
+        allEntries = newEntries;
+        renderData();
+        if (document.getElementById('tablet-mode').style.display === 'block') renderTabletMode();
+    });
+    
+    db.ref('advances').on('value', snap => {
+        const d = snap.val();
+        allAdvances = d ? Object.keys(d).map(k => ({id: k, ...d[k]})) : [];
+        renderData();
+        if(currentUser.role === 'admin') renderPendingAdvances();
+    });
+    db.ref('payments').on('value', snap => {
+        const d = snap.val();
+        allPayments = d ? Object.keys(d).map(k => ({id: k, ...d[k]})) : [];
+        renderData();
+        renderNotifications();
+        if(document.getElementById('tablet-mode').style.display === 'block') renderTabletMode();
+    });
+    db.ref('permissions').on('value', snap => { allPermissions = snap.val() || {}; renderData(); });
+}
+
+function checkPayday() {
+    if (today.getDate() === 1) {
+        const banner = document.getElementById('payday-banner');
+        banner.classList.remove('hidden');
+        banner.innerText = currentUser.role === 'admin' ? "⚠️ Сегодня день ЗП!" : "🎉 Сегодня день ЗП!";
+    }
+}
+function updateEmpFilter() {
+    const sels = [document.getElementById('journal-emp-filter'), document.getElementById('main-emp-filter'), document.getElementById('access-emp-select')];
+    let optsAll = '<option value="all">Все сотрудники</option>';
+    let optsJustEmps = '';
+    for(let uid in allUsers) {
+        if(allUsers[uid].role !== 'admin') {
+            const opt = `<option value="${uid}">${allUsers[uid].username}</option>`;
+            optsAll += opt; optsJustEmps += opt;
+        }
+    }
+    if(sels[0]) sels[0].innerHTML = optsAll;
+    if(sels[1]) sels[1].innerHTML = optsAll;
+    if(sels[2]) sels[2].innerHTML = optsJustEmps;
+    const adminSel = document.getElementById('admin-adv-emp');
+    if(adminSel) {
+        adminSel.innerHTML = '';
+        for(let uid in allUsers) {
+            const u = allUsers[uid];
+            const opt = document.createElement('option'); opt.value = uid; opt.text = u.username || uid;
+            adminSel.appendChild(opt);
+        }
+    }
+}
+
+function renderNotifications() {
+    const container = document.getElementById('user-notifications');
+    container.innerHTML = '';
+    if (currentUser.role !== 'admin') {
+        const unread = allPayments.filter(p => p.userId === currentUser.id && p.read === false);
+        unread.forEach(p => {
+            const typeText = p.type === 'salary' ? 'Зарплату' : 'Расчет';
+            container.innerHTML += `
+            <div class="notif-card">
+                <div><b>Внимание!</b> Сефо выдал вам ${typeText}: <b>${p.amount} тг</b>.</div>
+                <button class="btn-small" style="background:var(--success); color:white;" onclick="markRead('${p.id}')">OK</button>
+            </div>`;
+        });
+    }
+    if (currentUser.role === 'admin') {
+        const pending = allAdvances.filter(a => a.status === 'pending').length;
+        const badge = document.getElementById('notif-badge');
+        if (pending > 0) { badge.style.display = 'inline-block'; badge.innerText = pending; }
+        else { badge.style.display = 'none'; }
+    } else {
+        const badge = document.getElementById('notif-badge'); if (badge) badge.style.display = 'none';
+    }
+}
+function markRead(pid) { db.ref('payments/' + pid).update({ read: true }); }
+function openNotifications() {
+    if (!currentUser) return;
+    if (currentUser.role === 'admin') openAdminAdvances();
+    else {
+        const container = document.getElementById('user-notifications');
+        if (container) { container.scrollIntoView({ behavior: 'smooth' }); container.classList.remove('hidden'); }
+    }
+}
+
+function renderData() {
+    const selectedMonth = document.getElementById('month-selector').value;
+    if (currentUser.role === 'admin') {
+        document.getElementById('admin-ui').classList.remove('hidden');
+        const mainEmp = document.getElementById('main-emp-filter').value;
+        let sumTotal = 0; let sumSalary = 0;
+        const body = document.getElementById('admin-data-body'); body.innerHTML = '';
+        const filteredEntries = allEntries.filter(e => {
+            if(!e.isoDate || !e.isoDate.startsWith(selectedMonth)) return false;
+            if(mainEmp !== 'all' && e.userId !== mainEmp) return false;
+            return true;
+        });
+        if (mainEmp === 'all') {
+            let grouped = {};
+            filteredEntries.sort((a,b) => b.timestamp - a.timestamp).forEach(item => {
+                if(!grouped[item.userId]) grouped[item.userId] = { total: 0, salary: 0, entries: [] };
+                grouped[item.userId].entries.push(item);
+                grouped[item.userId].total += item.total;
+                grouped[item.userId].salary += (item.total * 0.25);
+                sumTotal += item.total; sumSalary += (item.total * 0.25);
+            });
+            for(let uid in grouped) {
+                let g = grouped[uid];
+                const uname = allUsers[uid] ? allUsers[uid].username : "Удален";
+                body.innerHTML += `<tr style="background: var(--th-bg); cursor: pointer;" onclick="toggleRows('rows-${uid}')">
+                    <td colspan="5" style="font-size: 14px;"><b>▶ ${uname}</b> (${g.entries.length})</td>
+                    <td><b>${g.total}</b></td>
+                    <td style="color:var(--info)"><b>${g.salary}</b></td>
+                    <td class="profit-cell"><b>${(g.total - g.salary).toFixed(2)}</b></td>
+                </tr>`;
+                g.entries.forEach(item => {
+                    const profitItem = (item.total - (item.total * 0.25));
+                    body.innerHTML += `<tr class="rows-${uid} hidden" style="background: var(--bg);">
+                        <td style="padding-left: 20px;">└</td>
+                        <td>${item.date}</td><td>${item.nabor}</td><td>${item.print}</td><td>${item.photo}</td>
+                        <td>${item.total}</td><td style="color:var(--info)">${(item.total * 0.25).toFixed(2)}</td><td class="profit-cell">${profitItem.toFixed(2)}</td>
+                    </tr>`;
+                });
+            }
+        } else {
+            filteredEntries.sort((a,b) => b.timestamp - a.timestamp).forEach(item => {
+                const salary = item.total * 0.25; const profitItem = item.total - salary; sumTotal += item.total; sumSalary += salary;
+                const uname = allUsers[item.userId] ? allUsers[item.userId].username : "Удален";
+                body.innerHTML += `<tr><td><b>${uname}</b></td><td>${item.date}</td><td>${item.nabor}</td><td>${item.print}</td><td>${item.photo}</td><td><b>${item.total}</b></td><td style="color:var(--info)">${salary}</td><td class="profit-cell">${profitItem}</td></tr>`;
+            });
+        }
+        document.getElementById('main-total-revenue').innerText = sumTotal;
+        document.getElementById('main-total-salary').innerText = sumSalary;
+        document.getElementById('main-total-profit').innerText = (sumTotal - sumSalary);
+    } else {
+        document.getElementById('user-ui').classList.remove('hidden');
+        const hasAccess = allPermissions[currentUser.id] && allPermissions[currentUser.id][selectedMonth];
+        const warningMsg = document.getElementById('access-warning');
+        const twentyFourHours = 24 * 60 * 60 * 1000;
+        const now = Date.now();
+        let earned = 0; let advancesThisMonth = 0;
+        const body = document.getElementById('user-data-body'); body.innerHTML = '';
+        const myEntries = allEntries.filter(e => {
+            if (e.userId !== currentUser.id) return false;
+            if (hasAccess) return e.isoDate && e.isoDate.startsWith(selectedMonth);
+            else return (now - e.timestamp) <= twentyFourHours;
+        });
+        if (hasAccess) warningMsg.classList.add('hidden'); else warningMsg.classList.remove('hidden');
+        myEntries.sort((a,b) => b.timestamp - a.timestamp).forEach(item => {
+            const salary = item.total * 0.25; earned += salary;
+            body.innerHTML += `<tr><td>${item.date}</td><td>${item.total}</td><td style="color:var(--info); font-weight:bold;">${salary}</td>
+                <td><button class="btn-del" onclick="deleteEntry('${item.id}')">✖</button><button class="btn-edit" onclick="openEditEntry('${item.id}')">✏️</button></td></tr>`;
+        });
+        allAdvances.forEach(adv => {
+            if (adv.userId === currentUser.id && adv.status === 'approved') {
+                if (hasAccess) {
+                    if (new Date(adv.timestamp).toISOString().slice(0, 7) === selectedMonth) advancesThisMonth += Number(adv.amount);
+                } else {
+                    if ((now - adv.timestamp) <= twentyFourHours) advancesThisMonth += Number(adv.amount);
+                }
+            }
+        });
+        document.getElementById('u-stat-earned').innerText = earned;
+        document.getElementById('u-stat-advances').innerText = advancesThisMonth;
+        document.getElementById('u-stat-balance').innerText = earned - advancesThisMonth;
+    }
+}
+
+function enterTabletModeFromLogin() {
+    document.getElementById('tablet-mode').style.display = 'block';
+    document.getElementById('auth-page').style.display = 'none';
+    try { if (!SoundManager.audioCtx) SoundManager.init(); SoundManager.unlock().then(() => { console.log('Audio unlocked from login'); }); } catch(e) {}
+    if (document.documentElement.requestFullscreen) { document.documentElement.requestFullscreen().catch(err => {}); }
+    db.ref('entries').on('value', snap => {
+        const d = snap.val();
+        allEntries = d ? Object.keys(d).map(k => ({id: k, ...d[k]})) : [];
+        db.ref('users').once('value', snap2 => { allUsers = snap2.val() || {}; renderTabletMode(); });
+    });
+    db.ref('payments').on('value', snap => {
+        allPayments = snap.val() ? Object.keys(snap.val()).map(k => ({id: k, ...snap.val()[k]})) : [];
+        renderTabletMode();
+    });
+}
+
+function enterTabletMode() {
+    document.getElementById('tablet-mode').style.display = 'block';
+    document.getElementById('dashboard').style.display = 'none';
+    
+    // 🔊 Инициализация и разблокировка звука
+    try { 
+        if (!SoundManager.audioCtx) SoundManager.init(); 
+        SoundManager.unlock().then(() => { 
+            console.log('✅ Audio unlocked for tablet mode'); 
+        }); 
+    } catch(e) {}
+    
+    // 🔊 Прогрев звука
+    setTimeout(() => {
+        try {
+            SoundManager.playSilent('add');
+        } catch(e) {}
+        try { vibrate(); } catch(e) {}
+    }, 500);
+    
+    if (document.documentElement.requestFullscreen) { document.documentElement.requestFullscreen().catch(err => {}); }
+    renderTabletMode();
+}
+
+function exitTabletMode() {
+    document.getElementById('tablet-mode').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('auth-page').style.display = 'none';
+    if (document.exitFullscreen) { document.exitFullscreen().catch(err => {}); }
+}
+
+function renderTabletMode() {
+    const grid = document.getElementById('tablet-grid');
+    grid.innerHTML = '';
+    const currentEntries = allEntries.filter(e => e.isoDate && e.isoDate.startsWith(currentMonthString));
+    currentEntries.sort((a, b) => a.timestamp - b.timestamp);
+    if (currentEntries.length === 0) {
+        grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--dark); font-size: 20px; margin-top: 50px; opacity: 0.5;">Нет активных заказов</div>';
+        return;
+    }
+    currentEntries.forEach((entry, index) => {
+        const orderNumber = index + 1;
+        const userName = allUsers[entry.userId] ? allUsers[entry.userId].username : 'Unknown';
+        const isPaid = entry.paid === true;
+        const isEdited = entry.edited === true;
+        let statusClass = ''; let statusText = ''; let btnText = '';
+        if (isPaid) { statusClass = 'paid'; statusText = 'ОПЛАЧЕНО'; btnText = 'Вернуть'; }
+        else if (isEdited) { statusClass = 'edited'; statusText = 'ИЗМЕНЕНО'; btnText = 'ОПЛАТИТЬ'; }
+        else { statusClass = 'unpaid'; statusText = 'К ОПЛАТЕ'; btnText = 'ОПЛАТИТЬ'; }
+        const card = document.createElement('div');
+        card.className = `tablet-card ${statusClass}`;
+        card.innerHTML = `
+            <div class="tablet-card-number">${orderNumber}</div>
+            <div class="tablet-card-user">${userName}</div>
+            <div class="tablet-card-details">Н:${entry.nabor} Р:${entry.print} Ф:${entry.photo}</div>
+            <div class="tablet-card-total">${entry.total} ₸</div>
+            <div class="tablet-card-status status-${statusClass}">${statusText}</div>
+            <button class="tablet-toggle-btn" onclick="toggleOrderPaid('${entry.id}', ${!isPaid})">${btnText}</button>
+        `;
+        grid.appendChild(card);
+    });
+    setTimeout(() => {
+        const tabletMode = document.getElementById('tablet-mode');
+        tabletMode.scrollTop = tabletMode.scrollHeight;
+    }, 100);
+}
+
+function toggleOrderPaid(entryId, newStatus) {
+    const updates = { paid: newStatus };
+    if (newStatus === true) updates.edited = false;
+    db.ref('entries/' + entryId).update(updates).then(() => {
+        if(newStatus) SoundManager.play('paid');
+    }).catch(err => alert("Ошибка: " + err.message));
+}
+
+// Остальные функции (advances, journal, delete, entry management, utils) - те же что были в предыдущем коде
+// ... (все остальные функции из предыдущего полного кода)
+
+function openAccessModal() { document.getElementById('modal-access').style.display = 'flex'; }
+function grantAccess() {
+    const uid = document.getElementById('access-emp-select').value; const m = document.getElementById('access-month').value;
+    if(!uid || !m) return;
+    db.ref(`permissions/${uid}/${m}`).set(true).then(() => { alert("Доступ открыт!"); closeModal('modal-access'); });
+}
+function revokeAccess() {
+    const uid = document.getElementById('access-emp-select').value; const m = document.getElementById('access-month').value;
+    if(!uid || !m) return;
+    db.ref(`permissions/${uid}/${m}`).remove().then(() => { alert("Доступ закрыт!"); closeModal('modal-access'); });
+}
+function openRequestAdvance() { document.getElementById('req-adv-amount').value = ""; document.getElementById('modal-request-adv').style.display = 'flex'; }
+function sendAdvanceRequest() {
+    const a = document.getElementById('req-adv-amount').value; if(!a) return;
+    db.ref('advances').push({ userId: currentUser.id, amount: a, status: 'pending', timestamp: Date.now() }).then(() => {
+        closeModal('modal-request-adv'); alert("Запрос отправлен Сефо!");
+    });
+}
+function openAdminAdvances() { document.getElementById('modal-admin-advances').style.display = 'flex'; renderPendingAdvances(); fillAdminAdvEmpList(); }
+function renderPendingAdvances() {
+    const list = document.getElementById('pending-advances-list'); list.innerHTML = '';
+    let count = 0;
+    allAdvances.forEach(adv => {
+        if(adv.status === 'pending') {
+            count++;
+            const un = allUsers[adv.userId] ? allUsers[adv.userId].username : "Удален";
+            list.innerHTML += `<div style="border:1px solid var(--border); padding:10px; margin-bottom:5px; border-radius:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:5px;">
+                <span><b>${un}</b>: <b>${adv.amount} тг</b></span>
+                <div style="display:flex; gap:5px;">
+                    <button class="btn-small" style="background:var(--success); color:white;" onclick="approveAdv('${adv.id}')">✔</button>
+                    <button class="btn-small" style="background:var(--danger); color:white;" onclick="rejectAdv('${adv.id}')">✖</button>
+                </div>
+            </div>`;
+        }
+    });
+    if(count === 0) list.innerHTML = "<p>Нет новых запросов.</p>";
+}
+function fillAdminAdvEmpList() {
+    const sel = document.getElementById('admin-adv-emp'); sel.innerHTML = '';
+    Object.keys(allUsers).forEach(uid => {
+        const u = allUsers[uid];
+        const opt = document.createElement('option'); opt.value = uid; opt.text = u.username || uid;
+        sel.appendChild(opt);
+    });
+}
+function giveAdvanceDirectly() {
+    const uid = document.getElementById('admin-adv-emp').value;
+    const amount = document.getElementById('admin-adv-amount').value;
+    if(!uid || !amount) return alert('Выберите сотрудника и сумму');
+    db.ref('advances').push({ userId: uid, amount: amount, status: 'approved', timestamp: Date.now(), issuedBy: currentUser ? currentUser.id : 'sefo' }).then(() => {
+        document.getElementById('admin-adv-amount').value = '';
+        renderPendingAdvances();
+        alert('Аванс выдан!');
+    });
+}
+function approveAdv(id) { db.ref('advances/' + id).update({status: 'approved'}); }
+function rejectAdv(id) { db.ref('advances/' + id).remove(); }
+
+function openAdminJournal() { document.getElementById('modal-journal').style.display = 'flex'; renderJournal(); }
+function renderJournal() {
+    const startM = document.getElementById('journal-month-start').value;
+    const endM = document.getElementById('journal-month-end').value || startM;
+    const jEmp = document.getElementById('journal-emp-filter').value;
+    const tbody = document.getElementById('journal-body'); tbody.innerHTML = '';
+    if (!startM) return;
+    let grandTotalProfitSefo = 0; let grandTotalProfitAll = 0;
+    for (let uid in allUsers) {
+        if (jEmp !== 'all' && jEmp !== uid) continue;
+        let totalRev = 0; let salary25 = 0; let advance = 0; let paid = 0;
+        allEntries.forEach(e => {
+            if (e.userId === uid && e.isoDate && e.isoDate.slice(0, 7) >= startM && e.isoDate.slice(0, 7) <= endM) {
+                totalRev += Number(e.total || 0);
+                salary25 += Number(e.total || 0) * 0.25;
+            }
+        });
+        allAdvances.forEach(a => {
+            const aMonth = new Date(a.timestamp).toISOString().slice(0, 7);
+            if (a.userId === uid && a.status === 'approved' && aMonth >= startM && aMonth <= endM) advance += Number(a.amount);
+        });
+        allPayments.forEach(p => {
+            if (p.userId === uid && p.month >= startM && p.month <= endM) paid += Number(p.amount);
+        });
+        const profitSefo = totalRev - salary25;
+        const profitAll = totalRev;
+        grandTotalProfitSefo += profitSefo;
+        grandTotalProfitAll += profitAll;
+        const balance = salary25 - advance - paid;
+        let statusBadge = balance === 0 && salary25 > 0 ? `<span class="badge-paid">✔</span>` : balance > 0 ? `<span class="badge-debt">${balance}</span>` : "";
+        tbody.innerHTML += `<tr>
+            <td><button class="clickable-name" onclick="openUserDetails('${uid}', '${startM}', '${endM}', ${salary25}, ${balance}, ${advance}, ${paid})">${allUsers[uid] ? allUsers[uid].username : 'Удален'}</button> ${statusBadge}</td>
+            <td style="color:var(--info)">${salary25}</td>
+            <td style="color:var(--purple)">${advance}</td>
+            <td style="color:var(--success)">${paid}</td>
+            <td style="font-weight:bold; color: ${balance > 0 ? 'var(--danger)' : 'var(--text)'};">${balance}</td>
+            <td style="color:var(--success); font-weight:bold;">${profitSefo.toFixed(2)}</td>
+            <td style="color:var(--primary); font-weight:bold;">${profitAll.toFixed(2)}</td>
+            <td><button class="btn-small" style="background:var(--info); color:white;" onclick="openPaymentModal('${uid}', 'salary', ${balance})">Выдать</button></td>
+        </tr>`;
+    }
+    tbody.innerHTML += `<tr class="tfoot-totals">
+        <td colspan="5" style="text-align:right;">ИТОГО:</td>
+        <td style="color:var(--success); font-weight:bold;">${grandTotalProfitSefo.toFixed(2)}</td>
+        <td style="color:var(--primary); font-weight:bold;">${grandTotalProfitAll.toFixed(2)}</td>
+        <td></td>
+    </tr>`;
+}
+function openUserDetails(uid, startM, endM, earned, balance, advance, paid) {
+    const uname = allUsers[uid].username;
+    document.getElementById('detail-emp-name').innerText = `${uname} (${startM})`;
+    let empEntries = allEntries.filter(e => e.userId === uid && e.isoDate.slice(0, 7) >= startM && e.isoDate.slice(0, 7) <= endM);
+    let totalRev = 0; const tbody = document.getElementById('det-works-body'); tbody.innerHTML = '';
+    empEntries.sort((a,b) => b.timestamp - a.timestamp).forEach(e => {
+        totalRev += e.total;
+        tbody.innerHTML += `<tr><td>${e.date}</td><td>${e.nabor}</td><td>${e.print}</td><td>${e.photo}</td><td><b>${e.total}</b></td></tr>`;
+    });
+    document.getElementById('det-revenue').innerText = totalRev;
+    document.getElementById('det-salary').innerText = earned;
+    document.getElementById('det-advances').innerText = advance;
+    document.getElementById('det-paid').innerText = paid;
+    document.getElementById('det-debt').innerText = balance;
+    const btnCont = document.getElementById('settlement-container');
+    if (balance > 0) {
+        btnCont.innerHTML = `<button class="btn-main" style="background:var(--danger); font-size: 16px; padding: 15px;" onclick="processDirectSettlement('${uid}', ${balance})">⚡ Погасить долг: ${balance} тг</button>`;
+    } else {
+        btnCont.innerHTML = `<p style="color:var(--success); font-weight:bold;">✅ Долгов нет</p>`;
+    }
+    document.getElementById('modal-emp-details').style.display = 'flex';
+}
+function processDirectSettlement(uid, amount) {
+    if(!confirm(`Выдать ${amount} тг?`)) return;
+    const jMonth = document.getElementById('journal-month-start')?.value || document.getElementById('month-selector')?.value;
+    if(!jMonth) return alert('Выберите месяц', 'error');
+    db.ref('payments').push({ userId: uid, amount: Number(amount), type: 'settlement', month: jMonth, timestamp: Date.now(), read: false }).then(() => {
+        closeModal('modal-emp-details'); renderJournal(); alert("Расчет проведен!");
+    });
+}
+function openPaymentModal(uid, type, suggestedAmount) {
+    document.getElementById('pay-uid').value = uid; document.getElementById('pay-type').value = type;
+    document.getElementById('pay-amount').value = suggestedAmount || "";
+    document.getElementById('modal-payment').style.display = 'flex';
+}
+function processPayment() {
+    const uid = document.getElementById('pay-uid').value; const type = document.getElementById('pay-type').value;
+    const amount = Number(document.getElementById('pay-amount').value);
+    const jMonth = document.getElementById('journal-month-start')?.value || document.getElementById('month-selector')?.value;
+    if (!amount || amount <= 0) return alert("Введите сумму", "error");
+    if (!jMonth) return alert('Выберите месяц', 'error');
+    db.ref('payments').push({ userId: uid, amount: amount, type: type, month: jMonth, timestamp: Date.now(), read: false }).then(() => {
+        closeModal('modal-payment'); renderJournal(); alert('Выплата зарегистрирована!');
+    });
+}
+
+let lastBackupId = null; let undoIntervalHandle = null;
+function openDeleteModal() {
+    if (!currentUser || currentUser.username !== 'Сефо') return alert('Только для Сефо', 'error');
+    document.getElementById('modal-delete').style.display = 'flex';
+}
+async function deletePeriodWithBackup() {
+    if (!currentUser || currentUser.username !== 'Сефо') return;
+    const startM = document.getElementById('journal-month-start').value;
+    const endM = document.getElementById('journal-month-end').value || startM;
+    if (!startM) return alert('Выберите период', 'error');
+    if (!confirm(`Удалить всё за ${startM} - ${endM}?`)) return;
+    const backupId = 'bak_' + Date.now();
+    const backupRef = db.ref('trash/backups/' + backupId);
+    await backupRef.child('meta').set({ type: 'period', startM, endM, ts: Date.now() });
+    for (const e of allEntries) {
+        if (e.isoDate && e.isoDate.slice(0,7) >= startM && e.isoDate.slice(0,7) <= endM) {
+            await backupRef.child('entries/' + e.id).set(e);
+            await db.ref('entries/' + e.id).remove();
+        }
+    }
+    lastBackupId = backupId;
+    showUndoModal(backupId);
+    closeModal('modal-delete'); renderJournal();
+}
+async function deleteEverythingWithBackup() {
+    if (!currentUser || currentUser.username !== 'Сефо') return;
+    if (!confirm('Удалить ВСЁ?')) return;
+    if (!confirm('Точно?')) return;
+    if (!confirm('Последний шанс!')) return;
+    const backupId = 'bak_' + Date.now();
+    const backupRef = db.ref('trash/backups/' + backupId);
+    await backupRef.child('meta').set({ type: 'all', ts: Date.now() });
+    for (const e of allEntries) { await backupRef.child('entries/' + e.id).set(e); await db.ref('entries/' + e.id).remove(); }
+    for (const a of allAdvances) { await backupRef.child('advances/' + a.id).set(a); await db.ref('advances/' + a.id).remove(); }
+    for (const p of allPayments) { await backupRef.child('payments/' + p.id).set(p); await db.ref('payments/' + p.id).remove(); }
+    lastBackupId = backupId;
+    showUndoModal(backupId);
+    closeModal('modal-delete'); renderJournal();
+}
+function showUndoModal(backupId) {
+    document.getElementById('modal-undo').style.display = 'flex';
+    let seconds = 300;
+    document.getElementById('undo-timer').innerText = formatSeconds(seconds);
+    undoIntervalHandle = setInterval(() => {
+        seconds -= 1;
+        document.getElementById('undo-timer').innerText = formatSeconds(seconds);
+        if (seconds <= 0) {
+            clearInterval(undoIntervalHandle);
+            finalizeBackup(backupId);
+            document.getElementById('btn-undo-restore').style.display = 'none';
+            document.getElementById('undo-msg').innerText = 'Время вышло.';
+        }
+    }, 1000);
+}
+function formatSeconds(s) { const m = Math.floor(s/60); const sec = s % 60; return `${m}:${String(sec).padStart(2,'0')}`; }
+async function restoreBackup() {
+    if (!lastBackupId) return;
+    const bRef = db.ref('trash/backups/' + lastBackupId);
+    const snap = await bRef.get();
+    if (!snap.exists()) return alert('Бэкап не найден', 'error');
+    const data = snap.val();
+    if (data.entries) for (const id in data.entries) await db.ref('entries/' + id).set(data.entries[id]);
+    if (data.advances) for (const id in data.advances) await db.ref('advances/' + id).set(data.advances[id]);
+    if (data.payments) for (const id in data.payments) await db.ref('payments/' + id).set(data.payments[id]);
+    await db.ref('trash/backups/' + lastBackupId).remove();
+    clearInterval(undoIntervalHandle); lastBackupId = null;
+    closeModal('modal-undo'); renderJournal(); alert('Восстановлено!');
+}
+async function finalizeBackup(backupId) { try { await db.ref('trash/backups/' + backupId).remove(); } catch(e){} }
+async function finalizeBackupNow() {
+    if (!lastBackupId) return;
+    await finalizeBackup(lastBackupId);
+    clearInterval(undoIntervalHandle); lastBackupId = null;
+    closeModal('modal-undo'); alert('Удалено навсегда');
+}
+
+function openEntryModal() {
+    editingEntryId = null;
+    document.getElementById('modal-title').innerText = 'Новая запись';
+    document.getElementById('inp-nabor').value = 0; document.getElementById('inp-print').value = 0; document.getElementById('inp-photo').value = 0;
+    calcSum();
+    document.getElementById('modal-entry').style.display = 'flex';
+}
+function openEditEntry(id) {
+    const e = allEntries.find(x => x.id === id);
+    if (!e) return;
+    editingEntryId = id;
+    document.getElementById('modal-title').innerText = 'Редактировать';
+    document.getElementById('inp-nabor').value = e.nabor || 0;
+    document.getElementById('inp-print').value = e.print || 0;
+    document.getElementById('inp-photo').value = e.photo || 0;
+    calcSum();
+    document.getElementById('modal-entry').style.display = 'flex';
+}
+function calcSum() {
+    const t = (+document.getElementById('inp-nabor').value) + (+document.getElementById('inp-print').value) + (+document.getElementById('inp-photo').value);
+    document.getElementById('auto-total').innerText = t;
+    document.getElementById('auto-salary').innerText = t * 0.25;
+}
+function saveEntry() {
+    const t = (+document.getElementById('inp-nabor').value) + (+document.getElementById('inp-print').value) + (+document.getElementById('inp-photo').value);
+    const now = new Date();
+    const entryData = {
+        userId: currentUser.id,
+        nabor: +document.getElementById('inp-nabor').value,
+        print: +document.getElementById('inp-print').value,
+        photo: +document.getElementById('inp-photo').value,
+        total: t,
+        date: now.toLocaleDateString('ru-RU'),
+        isoDate: now.toISOString().split('T')[0],
+        timestamp: Date.now(),
+        paid: false
+    };
+    if (editingEntryId) {
+        entryData.edited = true;
+        db.ref('entries/' + editingEntryId).update(entryData).then(() => {
+            SoundManager.play('edit');
+            editingEntryId = null;
+            closeModal('modal-entry');
+            renderData();
+        });
+    } else {
+        db.ref('entries').push(entryData).then(() => {
+            SoundManager.play('add');
+            closeModal('modal-entry');
+        });
+    }
+}
+function deleteEntry(id) {
+    if (confirm("Удалить?")) {
+        db.ref('entries/' + id).remove().then(() => {
+            SoundManager.play('delete');
+        });
+    }
+}
+
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+function toggleRows(className) {
+    const rows = document.querySelectorAll('.' + className);
+    rows.forEach(r => r.classList.toggle('hidden'));
+}
+function openSettings() {
+    document.getElementById('set-login').value = currentUser.username;
+    document.getElementById('set-pass').value = currentUser.password;
+    SoundManager.renderSettings();
+    document.getElementById('modal-settings').style.display = 'flex';
+}
+function saveSettings() {
+    const nu = document.getElementById('set-login').value.trim();
+    const np = document.getElementById('set-pass').value.trim();
+    db.ref('users/' + currentUser.id).update({ username: nu, password: np }).then(() => {
+        currentUser.username = nu; currentUser.password = np;
+        document.getElementById('welcome-msg').innerText = "Привет, " + nu;
+        closeModal('modal-settings'); alert("Обновлено!");
+    });
+}
+function deleteAccount() {
+    if (!currentUser || currentUser.username !== 'Сефо') return alert('Только для Сефо', 'error');
+    if(confirm("Удалить аккаунт?")) db.ref('users/' + currentUser.id).remove().then(() => location.reload());
+}
+function exportToExcel() {
+    const startM = document.getElementById('journal-month-start').value;
+    const endM = document.getElementById('journal-month-end').value || startM;
+    const jEmp = document.getElementById('journal-emp-filter').value;
+    let excelData = [["Сотрудник", "Дата", "Н", "Р", "Ф", "Итог", "ЗП", "Прибыль (Сефо)", "Прибыль (Всего)"]];
+    for (let uid in allUsers) {
+        if (jEmp !== 'all' && jEmp !== uid) continue;
+        let empEntries = allEntries.filter(e => e.userId === uid && e.isoDate && e.isoDate.slice(0, 7) >= startM && e.isoDate.slice(0, 7) <= endM);
+        empEntries.forEach(e => {
+            let sal = e.total * 0.25;
+            let profitSefo = e.total - sal;
+            let profitAll = e.total;
+            excelData.push([allUsers[uid]?.username || '?', e.date, e.nabor, e.print, e.photo, e.total, sal, profitSefo.toFixed(2), profitAll.toFixed(2)]);
+        });
+    }
+    if(excelData.length <= 1) return alert("Нет данных", "error");
+    const worksheet = XLSX.utils.aoa_to_sheet(excelData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Отчет");
+    XLSX.writeFile(workbook, `Otchet_${startM}.xlsx`);
+}
+document.addEventListener('keydown', function(e){
+    if(e.key !== 'Enter') return;
+    const active = document.activeElement;
+    if(!active) return;
+    let el = active;
+    while(el && !el.classList.contains('modal-content')) el = el.parentElement;
+    if(!el) return;
+    const btn = el.querySelector('.btn-main');
+    if(btn) { e.preventDefault(); btn.click(); }
+});
+</script>
+</body>
+</html>
